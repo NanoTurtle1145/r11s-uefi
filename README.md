@@ -10,7 +10,7 @@ problem so others can help.
 
 | | |
 |---|---|
-| Device | OPPO R11st (R11s 系列, not PBEM00) |
+| Device | OPPO R11st (R11s 系列, not R11st) |
 | SoC | Snapdragon 660 (SDM660) + PM660/PM660L |
 | RAM | 6 GB |
 | Storage | UFS, `userdata` p69 shared by Debian/Arch |
