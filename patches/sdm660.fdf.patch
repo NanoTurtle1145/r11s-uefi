@@ -1,0 +1,11 @@
+--- a/Platform/Qualcomm/sdm660/sdm660.fdf
++++ b/Platform/Qualcomm/sdm660/sdm660.fdf
+@@ -200,7 +200,7 @@
+   #
+   # Simple Init GUI
+   #
+-  INF src/main/SimpleInitMain.inf
++  # INF src/main/SimpleInitMain.inf
+ 
+   INF src/kernelfdt/KernelFdtDxe.inf
+ 

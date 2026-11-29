@@ -1,0 +1,15 @@
+--- a/Silicon/Qualcomm/sdm660/Library/MsPlatformDevicesLib/MsPlatformDevicesLib.c
++++ b/Silicon/Qualcomm/sdm660/Library/MsPlatformDevicesLib/MsPlatformDevicesLib.c
+@@ -208,7 +208,11 @@
+ EFIAPI
+ PlatformSetup()
+ {
+-  SetupAPSSCpuPerfLevels();
++  //
++  // r11s: PSCI/OSM CPU perf-level interface is unsupported here and crashes
++  // the exception handler.  Linux manages CPU frequency itself.
++  //
++  // SetupAPSSCpuPerfLevels();
+ 
+   // Patch ACPI Tables
+   PlatformUpdateAcpiTables();

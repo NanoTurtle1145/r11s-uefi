@@ -1,0 +1,39 @@
+name: msm-Build
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-r11s
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Image Build (r11s)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install required packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential uuid-dev clang llvm iasl nasm \
+            gcc-aarch64-linux-gnu abootimg python3-pil python3-git gettext \
+            libsdl2-2.0-0 libsdl2-dev
+
+      - name: Build an image for r11s
+        run: |
+          mkdir -p /tmp/ccshim
+          for t in cc gcc; do
+            printf '#!/bin/sh\nexec /usr/bin/%s -std=gnu11 "$@"\n' "$t" > /tmp/ccshim/$t
+            chmod +x /tmp/ccshim/$t
+          done
+          export PATH=/tmp/ccshim:$PATH
+          ./build.sh --device r11s
+
+      - name: Upload a Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: r11s
+          path: ./*.img
