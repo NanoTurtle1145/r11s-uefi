@@ -46,13 +46,18 @@ sdm660 memory map in edk2-msm only describes up to `0x17DFA0000`:
 Linux only gets the low ~1.1 GB. Changing the tag to `AddMem` (patch 4) gives
 the current 3.4 GB.
 
-Two attempts to expose the missing 2 GB both hang right after systemd-boot
+Attempts to expose the missing high memory hang right after systemd-boot
 (no kernel output at all):
 
 | Attempt | Change | Result |
 |---|---|---|
 | A | `PcdSystemMemorySize = 0x180000000` + new HOB `0x180000000/0x80000000` (`Mem6G`) | hang |
 | B | keep default `PcdSystemMemorySize` + new HOB `0x180000000/0x80000000` | hang |
+| C | `PcdSystemMemorySize = 0x17D8C0000` + HOB `0x17DFA0000/0x80260000` | hang |
+
+The Android FDT and `/proc/iomem` map, including a 9.25 MiB discrepancy between
+Attempt C's HOB end and the FDT memory-node end, are recorded in
+[docs/memory-map.md](docs/memory-map.md).
 
 Control experiments:
 
