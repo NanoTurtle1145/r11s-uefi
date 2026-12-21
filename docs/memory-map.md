@@ -4,11 +4,11 @@
 
 ```
 0x00000000 .. 0x80000000   low 2 GB (firmware/modem reserved areas)
-0x80000000 .. 0x200000000  6 GB DRAM window used by HLOS
+0x80000000 .. 0x1FD8C0000  real ABL DRAM window (top 39.25 MiB 0x1FD8C0000..0x200000000 reserved)
 ```
 
 Android boot path reports `MemTotal: 5684864 kB` (~5.42 GiB usable).
-UEFI path reports `MemTotal: 3455580 kB` (~3.3 GiB usable).
+Fixed UEFI path (`0xD0000000 + 0x12D800000 = 0x1FD800000`) reports `MemTotal: 5501920 kB` (~5.25 GiB usable).
 
 ## Stock sdm660 map (edk2-msm)
 
@@ -34,21 +34,7 @@ A 6 GB board reports `Mem6G`, and the sdm660 map has **no `Mem6G` entry**, so
 the whole `0xD0000000..0x17DFA0000` range disappears. Tagging it `AddMem`
 (our patch) restores 3.4 GB.
 
-## Missing range
+## Resolution (verified on R11st)
 
-```
-described end   0x17DFA0000
-physical end    0x200000000
-gap             0x8020000  (~2.05 GiB)
-```
-
-Adding a HOB for `0x180000000 + 0x80000000` (leaving the 33 MB gap) hangs.
-
-## Open questions
-
-- Does EDK2's ArmMmuLib/PrePi only map `PcdSystemMemoryBase/Size`?
-- Should `PcdSystemMemorySize` be the *span* (0x180000000 for 6 GB from
-  0x80000000) or the *DRAM size*? Both interpretations were tried.
-- Are `Mem6G` HOBs supported by the sdm660 `MemoryInitPeiLib` path at all?
-- Does the UEFI Linux loader (boot-shim / systemd-boot) allocate kernel/initrd
-  from the new range and fault on unmapped memory?
+- `MemoryInitPeiLib.c` maps every active `gDeviceMemoryDescriptorEx[]` entry directly into `ArmConfigureMmu()`, so `PcdSystemMemorySize` does not need to be overridden above 4 GiB.
+- Adding `{"RAM Partition", 0xD0000000, 0x12D800000, Mem6G, ...}` (2 MiB-aligned end `0x1FD800000`, 768 KiB below `0x1FD8C0000`) boots Linux cleanly via `systemd-boot` with `MemTotal: 5501920 kB` (`ff700000-1fd7fffff : System RAM`).

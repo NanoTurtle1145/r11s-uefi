@@ -1,6 +1,6 @@
 # OPPO R11st — UEFI (edk2-msm) port
 
-Status: **boots Linux at 3.4 GB RAM; 6 GB memory map is still unsolved.**
+Status: **boots Linux via UEFI with full ~5.5 GB RAM (`MemTotal: 5501920 kB`, verified on hardware).**
 
 This repository collects the UEFI work for the OPPO R11st (SM660 / SDM660,
 6 GB RAM): patches, CI, boot images and a detailed write-up of the memory-map
@@ -28,53 +28,25 @@ ABL -> p21 UEFI -> systemd-boot (ESP p22, timeout 1 s)
 
 - UEFI firmware boots, display works, systemd-boot works
 - Linux boots and Plasma runs
-- **RAM is limited to ~3.4 GB** (`MemTotal: 3455580 kB`)
+- **Full 6 GB RAM exposed** (`MemTotal: 5501920 kB`, `/proc/iomem` top segment `ff700000-1fd7fffff`)
 
-The same kernel boots with **5.68 GB** through the normal Android boot-image
-path, so the RAM limit is a firmware memory-map problem.
+## Root cause & fix for 6 GB
 
-## Why the 6 GB map fails
-
-The device has 6 GB at physical `0x80000000 .. 0x200000000`. The stock
-sdm660 memory map in edk2-msm only describes up to `0x17DFA0000`:
+The real ABL DRAM map on R11st ends at **`0x1FD8C0000`** (not `0x200000000`):
 
 ```
-{"RAM Partition", 0xD0000000, 0xADFA0000, Mem4G, ...}   /* ends 0x17DFA0000 */
+0x80000000 .. 0x100000000   2.00 GiB
+0x100000000 .. 0x1FD8C0000  3.96 GiB   (top 39.25 MiB 0x1FD8C0000..0x200000000 is reserved)
 ```
 
-`Mem4G` is skipped on 6 GB boards, so nothing above `0xD0000000` is added and
-Linux only gets the low ~1.1 GB. Changing the tag to `AddMem` (patch 4) gives
-the current 3.4 GB.
+Earlier attempts overshot `0x1FD8C0000` (Attempt A/B ended at `0x200000000`;
+Attempt C miscalculated `0x17DFA0000 + 0x80260000 = 0x1FE200000`), causing Linux
+`early_pgtable_alloc()` to allocate top-down into the Qualcomm reserved region
+and hang silently right after `systemd-boot`.
 
-Two attempts to expose the missing 2 GB both hang right after systemd-boot
-(no kernel output at all):
-
-| Attempt | Change | Result |
-|---|---|---|
-| A | `PcdSystemMemorySize = 0x180000000` + new HOB `0x180000000/0x80000000` (`Mem6G`) | hang |
-| B | keep default `PcdSystemMemorySize` + new HOB `0x180000000/0x80000000` | hang |
-
-Control experiments:
-
-- same kernel + old UEFI (no new HOB) → boots, 3.45 GB
-- same kernel + Android boot image → boots, 5.68 GB
-- new HOB + either kernel → hang
-
-**Hypothesis:** EDK2 only maps the memory covered by
-`PcdSystemMemoryBase/Size` in its page tables; a HOB entry outside that range
-makes DXE allocate (or the UEFI Linux loader place the kernel/initrd) in
-unmapped RAM, so the machine dies before the kernel can print anything.
-
-Things worth checking by someone with more edk2-msm experience:
-
-1. How `PcdSystemMemorySize` is supposed to describe a board whose DRAM spans
-   more than 4 GB (other sdm660/sdm845 6 GB devices in edk2-msm?)
-2. Whether `MemoryInitPeiLib` / `PrePi` / `ArmPlatformLib` needs the full span
-   at build time, and whether `Mem6G` HOB entries are ever used on sdm660
-3. Whether the correct fix is a 6 GB-aware `PlatformMemoryMapLib` for r11s
-   (device-specific library) instead of the shared sdm660 one
-4. Whether a UEFI **DEBUG** build + on-screen debug output (no UART is exposed)
-   would show the faulting address
+Keeping the default `PcdSystemMemorySize` and adding a single `Mem6G` entry
+aligned to 2 MiB (`0xD0000000 + 0x12D800000 = 0x1FD800000`, 768 KiB below
+`0x1FD8C0000`) resolves the hang and exposes full usable RAM (`5501920 kB`).
 
 ## Patches
 
@@ -85,7 +57,7 @@ Things worth checking by someone with more edk2-msm experience:
 | `r11s.dsc.patch` | disable `ENABLE_SIMPLE_INIT` (SimpleInit crashes on this board) |
 | `sdm660.fdf.patch` | don't embed `SimpleInitMain.inf` |
 | `MsPlatformDevicesLib.c.patch` | skip `SetupAPSSCpuPerfLevels()` (PSCI perf level returns invalid parameter and the exception handler crashes) |
-| `PlatformMemoryMapLib.c.patch` | `Mem4G → AddMem` for the high RAM partition (gives 3.4 GB) |
+| `PlatformMemoryMapLib.c.patch` | add `Mem6G` entry `0xD0000000 + 0x12D800000 = 0x1FD800000` (full 6 GB) |
 
 ## Build
 
