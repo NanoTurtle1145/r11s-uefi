@@ -10,7 +10,7 @@ problem so others can help.
 
 | | |
 |---|---|
-| Device | OPPO R11st (R11s 系列, not R11st) |
+| Device | OPPO R11st (R11s series, not PBEM00) |
 | SoC | Snapdragon 660 (SDM660) + PM660/PM660L |
 | RAM | 6 GB |
 | Storage | UFS, `userdata` p69 shared by Debian/Arch |
@@ -18,7 +18,14 @@ problem so others can help.
 
 ## Current state
 
-Working firmware image: flash `boot-r11s.img` (release asset) to `boot` (p21).
+Working firmware image: [Release v0.2.0-6gb](https://github.com/NanoTurtle1145/r11s-uefi/releases/tag/v0.2.0-6gb) asset `boot-r11s-6gb.img` (3,287,040 bytes, SHA256 `9eafb5b4f6fac16d973316329c6cf6964270906a026df1f2cf3516b25f075f93`).
+
+```sh
+# non-destructive test first (single boot, does not modify p21):
+fastboot boot boot-r11s-6gb.img
+# permanent install to boot partition (p21):
+fastboot flash boot boot-r11s-6gb.img
+```
 
 ```
 ABL -> p21 UEFI -> systemd-boot (ESP p22, timeout 1 s)
@@ -98,7 +105,7 @@ does not pass one otherwise (kernel hangs with no output).
 
 ## Related repositories
 
-- [r11s-kernel](https://github.com/NanoTurtle1145/r11s-kernel) — mainline kernel
+- [r11s-kernel](https://github.com/NanoTurtle1145/r11s-kernel) — mainline kernel (full [hardware support matrix](https://github.com/NanoTurtle1145/r11s-kernel#hardware-support))
 - [r11s-dualboot](https://github.com/NanoTurtle1145/r11s-dualboot) — boot menu,
   switch app, ESP tooling
 - [r11s-rootfs](https://github.com/NanoTurtle1145/r11s-rootfs) — rootfs setup
